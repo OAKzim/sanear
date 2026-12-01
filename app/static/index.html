@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Indicadores de saneamento da Região Metropolitana de Campinas">
+  <title>SANEAR · Saneamento na RMC</title>
+  <link rel="stylesheet" href="/static/dashboard.css">
+  <script defer src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+  <script defer src="/static/dashboard.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="wordmark" href="/">SANEAR</a>
+      <nav aria-label="Seções do painel">
+        <a href="#cobertura">Cobertura</a>
+        <a href="#operacao">Operação</a>
+        <a href="#financas">Finanças</a>
+        <a href="#grafo">Grafo</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <header class="hero">
+      <div>
+        <h1>Saneamento na RMC</h1>
+        <p>Região Metropolitana de Campinas</p>
+      </div>
+      <div class="sources" aria-label="Fontes dos dados">SNIS · IBGE</div>
+    </header>
+
+    <form id="filters" class="filters" aria-label="Filtros do dashboard">
+      <label class="field">Ano inicial<select id="start-year" name="ano_inicio" disabled required></select></label>
+      <label class="field">Ano final<select id="end-year" name="ano_fim" disabled required></select></label>
+      <div class="municipal-field">
+        <span class="field-label">Municípios</span>
+        <details id="municipal-filter">
+          <summary id="municipal-summary">Todos os municípios</summary>
+          <div id="municipal-options" class="municipal-options"></div>
+        </details>
+      </div>
+      <button id="apply" class="button" type="submit" disabled>Aplicar filtros</button>
+      <button id="reset" class="text-button" type="button" disabled>Limpar</button>
+      <p id="filter-error" class="filter-error" role="alert" hidden></p>
+    </form>
+
+    <div id="dashboard-status" class="status" role="status">
+      <span id="status-copy">Consultando os dados disponíveis…</span>
+      <button id="retry" class="text-button" type="button" hidden>Tentar novamente</button>
+    </div>
+
+    <section class="section" id="cobertura" aria-labelledby="cobertura-title">
+      <h2 id="cobertura-title">Cobertura e perdas</h2>
+      <div class="grid">
+        <article class="card" data-endpoint="cobertura">
+          <h3>Evolução da cobertura de água e esgoto</h3>
+          <p>População atendida pelo SNIS e população total do IBGE, em habitantes.</p>
+          <div class="plot" aria-label="Séries anuais de cobertura" hidden></div>
+          <div class="chart-status" role="status">Carregando…</div>
+        </article>
+        <article class="card" data-endpoint="perdas">
+          <h3>Perdas de água por município e ano</h3>
+          <p>Índice de perda na distribuição de água. Células vazias indicam ausência de registro.</p>
+          <div class="plot" aria-label="Mapa de calor de perdas de água" hidden></div>
+          <div class="chart-status" role="status">Carregando…</div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="operacao" aria-labelledby="operacao-title">
+      <h2 id="operacao-title">Infraestrutura e eficiência</h2>
+      <div class="grid">
+        <article class="card" data-endpoint="investimentos">
+          <h3>Investimento × avanço do tratamento de esgoto</h3>
+          <p>Investimento acumulado no intervalo e mudança no índice de tratamento em pontos percentuais.</p>
+          <div class="plot" aria-label="Dispersão de investimento e tratamento" hidden></div>
+          <div class="chart-status" role="status">Carregando…</div>
+        </article>
+        <article class="card" data-endpoint="redes">
+          <h3>Mudança na extensão das redes de água e de esgoto</h3>
+          <p>Extensão em quilômetros nos dois anos, considerando municípios com dados nas duas pontas.</p>
+          <div class="plot" aria-label="Cascatas de mudança na extensão das redes" hidden></div>
+          <div class="chart-status" role="status">Carregando…</div>
+        </article>
+        <article class="card span" data-endpoint="energia">
+          <h3>Intensidade energética do abastecimento</h3>
+          <p>Consumo elétrico por metro cúbico de água produzida no período.</p>
+          <div class="plot" aria-label="Ranking municipal de intensidade energética" hidden></div>
+          <div class="chart-status" role="status">Carregando…</div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="financas" aria-labelledby="financas-title">
+      <h2 id="financas-title">Finanças</h2>
+      <article class="card" data-endpoint="financas">
+        <h3>Quanto a arrecadação cobre das despesas de exploração</h3>
+        <p>Distribuição da razão anual por município. A linha de referência marca o equilíbrio em 1×.</p>
+        <div class="plot" aria-label="Boxplot de cobertura das despesas" hidden></div>
+        <div class="chart-status" role="status">Carregando…</div>
+      </article>
+    </section>
+
+    <section class="section" id="grafo" aria-labelledby="grafo-title">
+      <h2 id="grafo-title">Desempenho municipal</h2>
+      <article class="card" data-endpoint="grafo">
+        <h3>Municípios da RMC × faixas de desempenho</h3>
+        <p>Grafo bipartido de 2022. Selecione um nó para ver suas conexões e detalhes.</p>
+        <div class="graph-content" hidden>
+          <div class="graph-frame">
+            <div class="plot network" aria-label="Grafo de municípios e critérios"></div>
+            <button id="fit-graph" class="button secondary" type="button">Centralizar</button>
+          </div>
+          <div class="graph-foot">
+            <span id="graph-count"></span>
+            <div id="graph-legend" aria-label="Critérios do grafo"></div>
+          </div>
+          <div id="graph-details" class="graph-details" role="status" hidden></div>
+        </div>
+        <div class="chart-status" role="status">Carregando…</div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

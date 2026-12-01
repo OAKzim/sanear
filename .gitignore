@@ -1,0 +1,8 @@
+br_mdr_snis_municipio_agua_esgoto.csv
+
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
