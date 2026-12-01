@@ -4,16 +4,17 @@ Dashboard de saneamento da Região Metropolitana de Campinas. O FastAPI consulta
 
 ## 1. Preparar o ambiente
 
-Use Python 3.12. Na raiz do projeto, execute no PowerShell.
+Use Python 3.12. No Windows, abra o PowerShell na raiz do projeto.
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-Copy-Item .env.example .env
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 ```
 
-Em macOS ou Linux, ative com `source .venv/bin/activate` e copie o exemplo com `cp .env.example .env`.
+Se você instalou o Python pelo `uv`, pode criar o ambiente com `uv venv --python 3.12 .venv` e instalar os pacotes com `uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt`. Se o ambiente já estiver criado, use diretamente o executável da pasta `.venv`.
+
+Em macOS ou Linux, crie o ambiente com `python3.12 -m venv .venv`, ative com `source .venv/bin/activate` e instale com `python -m pip install -r requirements.txt`. Se o `.env` ainda não existir, copie o exemplo com `cp .env.example .env`.
 
 ## 2. Configurar o Atlas
 
@@ -25,9 +26,9 @@ Em macOS ou Linux, ative com `source .venv/bin/activate` e copie o exemplo com `
 ## 3. Exportar e conferir
 
 ```powershell
-python scripts/export_to_mongo.py --dry-run
-python scripts/export_to_mongo.py
-python -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe scripts/export_to_mongo.py --dry-run
+.\.venv\Scripts\python.exe scripts/export_to_mongo.py
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
 | Coleção | Contagem esperada na versão ativa |
@@ -42,10 +43,10 @@ A primeira linha valida os arquivos locais. A segunda grava lotes de até 5.000 
 ## 4. Rodar o dashboard
 
 ```powershell
-uvicorn app.main:app --reload
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-Acesse [o dashboard em localhost](http://127.0.0.1:8000/) ou [a documentação da API](http://127.0.0.1:8000/docs). O navegador recebe dados somente pelos endpoints FastAPI. A conexão externa do navegador serve para carregar as bibliotecas gratuitas de visualização.
+Em macOS ou Linux, substitua `.\.venv\Scripts\python.exe` por `python` nos comandos, com o ambiente ativo. Mantenha o terminal aberto e acesse [o dashboard em localhost](http://127.0.0.1:8000/) ou [a documentação da API](http://127.0.0.1:8000/docs). O navegador recebe dados pelos endpoints FastAPI e carrega as bibliotecas de visualização de CDNs públicas.
 
 ## Origem dos dados
 
