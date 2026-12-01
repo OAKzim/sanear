@@ -1,0 +1,44 @@
+origem,destino,similaridade
+Nova Odessa,Indaiatuba,0.7169309902039099
+Itatiba,Vinhedo,0.5984881581493613
+Indaiatuba,Morungaba,0.5718950798208952
+Valinhos,Americana,0.4830715953519021
+Nova Odessa,Morungaba,0.4807517924543388
+Holambra,Hortolândia,0.4753522121297603
+Itatiba,Campinas,0.45356520707438214
+Indaiatuba,Itatiba,0.43030229456686864
+Valinhos,Nova Odessa,0.424246672128969
+Vinhedo,Campinas,0.4191089074945319
+Indaiatuba,Vinhedo,0.4116022953917316
+Morungaba,Campinas,0.4001501461018602
+Americana,Santa Bárbara d'Oeste,0.3963177495964838
+Valinhos,Indaiatuba,0.3963074352457253
+Monte Mor,Campinas,0.39246273225858136
+Jaguariúna,Santo Antônio de Posse,0.3857589723734368
+Itatiba,Monte Mor,0.3846043900252508
+Artur Nogueira,Vinhedo,0.3809634910310766
+Cosmópolis,Engenheiro Coelho,0.3788187472991043
+Valinhos,Santa Bárbara d'Oeste,0.3757918372951379
+Vinhedo,Monte Mor,0.3757201415192607
+Artur Nogueira,Santo Antônio de Posse,0.3608903387936367
+Jaguariúna,Vinhedo,0.36034400410429873
+Valinhos,Pedreira,0.3420185510221945
+Artur Nogueira,Itatiba,0.33440566498449975
+Pedreira,Itatiba,0.33341293625253743
+Jaguariúna,Monte Mor,0.3321979918055779
+Americana,Pedreira,0.3183815027123032
+Nova Odessa,Santa Bárbara d'Oeste,0.3151617755030986
+Hortolândia,Campinas,0.3148452017733943
+Pedreira,Santo Antônio de Posse,0.3102830714320123
+Cosmópolis,Sumaré,0.3006457544428856
+Sumaré,Vinhedo,0.3003287717745311
+Sumaré,Itatiba,0.2975917476398412
+Sumaré,Engenheiro Coelho,0.2901991446020547
+Holambra,Campinas,0.2899066700678913
+Hortolândia,Itatiba,0.28860882980801683
+Americana,Engenheiro Coelho,0.27248309111433816
+Holambra,Morungaba,0.26926799773489685
+Cosmópolis,Nova Odessa,0.23438418165564487
+Paulínia,Vinhedo,0.21914179495530034
+Artur Nogueira,Paulínia,0.21334290488959837
+Paulínia,Morungaba,0.20570264104853378
