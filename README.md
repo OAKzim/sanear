@@ -1,10 +1,64 @@
 # SANEAR
 
-Dashboard de saneamento da Região Metropolitana de Campinas. O FastAPI consulta e agrega os dados no MongoDB Atlas. Os gráficos usam Plotly.js e o grafo usa vis-network.
+Dashboard de saneamento da Região Metropolitana de Campinas (RMC), com seis gráficos e um grafo de desempenho municipal. O preparo filtra os 20 municípios na base nacional do SNIS; o FastAPI consulta e agrega os dados no MongoDB Atlas. A interface usa Plotly.js e vis-network.
 
-## 1. Preparar o ambiente
+## Estrutura versionada
 
-Use Python 3.12. No Windows, abra o PowerShell na raiz do projeto.
+```text
+sanear/
+|-- .env.example
+|-- .gitignore
+|-- README.md
+|-- requirements.txt
+|-- br_mdr_snis_municipio_agua_esgoto.csv
+|-- app/
+|   |-- db.py
+|   |-- graficos.py
+|   |-- main.py
+|   `-- static/
+|       |-- dashboard.css
+|       |-- dashboard.js
+|       `-- index.html
+|-- data/
+|   `-- populacao_ibge_rmc.csv
+|-- docs/
+|   |-- auditoria.md
+|   `-- graficos_spec.md
+|-- scripts/
+|   |-- config.py
+|   |-- preparar_dados.py
+|   |-- gerar_grafo.py
+|   `-- export_to_mongo.py
+`-- tests/
+    |-- test_app.py
+    |-- test_preparo.py
+    |-- test_export.py
+    `-- test_grafo.py
+```
+
+`data/generated/` é criada durante o preparo e ignorada pelo Git. O único arquivo nacional original é `br_mdr_snis_municipio_agua_esgoto.csv`. **Exceção autorizada:** `data/populacao_ibge_rmc.csv` permanece versionado porque a população total oficial não pode ser deduzida das medidas de atendimento e população urbana do SNIS. São 470 observações com suas fontes, descritas na [especificação](docs/graficos_spec.md#fontes-da-população).
+
+## Pré-requisitos
+
+- Python 3.12 e Git.
+- Dependências de `requirements.txt`: FastAPI, Uvicorn, PyMongo, python-dotenv, pandas e NumPy.
+- MongoDB Atlas para publicar e consultar os dados do painel; o preparo e os testes locais funcionam sem o banco.
+- Internet para instalar dependências, acessar o Atlas e carregar as bibliotecas visuais pelas CDNs. O preparo não baixa dados externos.
+- Node.js é opcional, usado apenas na verificação de sintaxe do JavaScript.
+
+Os comandos abaixo partem da raiz do repositório. Os caminhos padrão dos scripts são resolvidos a partir dos próprios arquivos, sem depender de caminhos pessoais ou do diretório de trabalho. Caminhos personalizados passados por argumentos são relativos ao terminal.
+
+## Instalação
+
+Para uma cópia local da branch já criada:
+
+```text
+git switch projeto-limpo
+```
+
+Depois de publicar a branch no GitHub, uma instalação nova pode usar `git clone --branch projeto-limpo https://github.com/OAKzim/sanear.git` e `cd sanear`.
+
+### Windows (PowerShell)
 
 ```powershell
 py -3.12 -m venv .venv
@@ -12,42 +66,115 @@ py -3.12 -m venv .venv
 if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 ```
 
-Se você instalou o Python pelo `uv`, pode criar o ambiente com `uv venv --python 3.12 .venv` e instalar os pacotes com `uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt`. Se o ambiente já estiver criado, use diretamente o executável da pasta `.venv`.
+### Linux ou macOS
 
-Em macOS ou Linux, crie o ambiente com `python3.12 -m venv .venv`, ative com `source .venv/bin/activate` e instale com `python -m pip install -r requirements.txt`. Se o `.env` ainda não existir, copie o exemplo com `cp .env.example .env`.
-
-## 2. Configurar o Atlas
-
-1. Crie ou use um cluster gratuito **M0** no MongoDB Atlas.
-2. Crie um usuário de banco em **Database Access**, com leitura e escrita no banco `sanear`.
-3. Em **Network Access**, adicione o IP público da máquina que executará a carga e a API.
-4. No Atlas, abra **Connect → Drivers**. Preencha `MONGODB_URI` no arquivo local `.env` com a URI fornecida e a senha do usuário de banco. Codifique caracteres reservados da senha para uso na URI. `MONGODB_DATABASE` permite escolher outro nome, com `sanear` como padrão. O arquivo `.env` é ignorado pelo Git.
-
-## 3. Exportar e conferir
-
-```powershell
-.\.venv\Scripts\python.exe scripts/export_to_mongo.py --dry-run
-.\.venv\Scripts\python.exe scripts/export_to_mongo.py
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+test -f .env || cp .env.example .env
 ```
 
-| Coleção | Contagem esperada na versão ativa |
+## Configuração do MongoDB Atlas
+
+1. Crie ou utilize um cluster no Atlas e um usuário de banco com leitura e escrita no banco escolhido.
+2. Autorize o IP da máquina em **Network Access**.
+3. Em **Connect → Drivers**, obtenha a URI e preencha o `.env` local. Codifique os caracteres reservados da senha na URI.
+
+```dotenv
+MONGODB_URI=
+MONGODB_DATABASE=sanear
+```
+
+`MONGODB_URI` recebe a URI real somente no arquivo local. `MONGODB_DATABASE` tem o padrão `sanear`. O `.env` e os demais arquivos de credenciais são ignorados pelo Git; `.env.example` contém apenas as chaves sem segredos.
+
+## Ordem de execução
+
+1. Preparar `data/generated/indicadores_rmc.csv` a partir do SNIS nacional.
+2. Validar a carga com `--dry-run`; o exportador gera o HTML do grafo antes de lê-lo.
+3. Executar os testes locais.
+4. Publicar os dados no Atlas quando desejar atualizar a carga ativa.
+5. Iniciar o servidor web.
+
+### Windows (PowerShell)
+
+```powershell
+.\.venv\Scripts\python.exe scripts/preparar_dados.py
+.\.venv\Scripts\python.exe scripts/export_to_mongo.py --dry-run
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+
+# Publica no Atlas configurado no .env:
+.\.venv\Scripts\python.exe scripts/export_to_mongo.py
+
+# Mantém o servidor aberto no terminal:
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+### Linux ou macOS
+
+```bash
+.venv/bin/python scripts/preparar_dados.py
+.venv/bin/python scripts/export_to_mongo.py --dry-run
+.venv/bin/python -m unittest discover -s tests -v
+
+# Publica no Atlas configurado no .env:
+.venv/bin/python scripts/export_to_mongo.py
+
+# Mantém o servidor aberto no terminal:
+.venv/bin/python -m uvicorn app.main:app --reload
+```
+
+Acesse [o dashboard](http://127.0.0.1:8000/) e [a documentação da API](http://127.0.0.1:8000/docs). O painel lê a versão ativa no Atlas; arquivos locais novos passam a aparecer no painel depois da publicação.
+
+## Preparação dos dados e geração do grafo
+
+[`preparar_dados.py`](scripts/preparar_dados.py) concentra o tratamento necessário à aplicação, antes disperso no notebook: normaliza o identificador municipal, filtra os 20 geocódigos, acrescenta `nome_municipio` e valida anos e chaves. Todas as colunas originais são preservadas. Não imputa valores, não corta índices em 0–100, não remove outliers e não recalcula os indicadores.
+
+A saída padrão contém 470 registros de 1995 a 2022 e 134 colunas, sem índice serializado. Há um registro por chave `(id_municipio, ano)`, e a disponibilidade varia ao longo do período. Para personalizar o preparo, utilize `--entrada base.csv --saida recorte.csv`.
+
+O grafo bipartido usa os municípios de **2022** e quatro critérios:
+
+| Critério | Conexão criada quando |
+| --- | --- |
+| Perdas | Índice de perda de água ≤ mediana dos municípios em 2022 |
+| Cobertura | Coleta de esgoto ≥ 90% |
+| Tratamento | Tratamento de esgoto ≥ 90% |
+| Finanças | Arrecadação / despesa de exploração ≥ 1, com despesa positiva |
+
+A mediana usa a precisão do CSV; o rótulo exibe uma casa decimal. Valores ausentes não criam conexões para o critério correspondente. A função `gerar_grafo()` grava `data/generated/grafo_bipartito.html`, substituindo a versão anterior. O exportador sempre executa essa geração antes de extrair nós e arestas, inclusive com `--dry-run`; uma falha interrompe a carga.
+
+Para gerar somente o HTML, depois do preparo:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/gerar_grafo.py
+```
+
+No Linux, use `.venv/bin/python scripts/gerar_grafo.py`. Abra o HTML no navegador com internet para carregar o Plotly pela CDN. O gerador aceita `--snis recorte.csv --saida grafo.html`. O exportador aceita `--snis recorte.csv --populacao ibge.csv --grafo grafo.html`; `--grafo` define o arquivo que será gerado e lido, sobrescrevendo seu conteúdo.
+
+## Publicação e coleções
+
+| Coleção | Contagem com as fontes versionadas |
 | --- | ---: |
 | `indicadores_rmc` | 470 |
 | `populacao_ibge` | 470 |
 | `grafo_nos` | 24 |
 | `grafo_arestas` | 50 |
 
-A primeira linha valida os arquivos locais. A segunda grava lotes de até 5.000 operações e ativa a versão depois de validar as quatro contagens. Repetir a carga com o mesmo conteúdo reutiliza os documentos. Versões anteriores ficam no banco e a API lê a versão indicada em `cargas`. O teste no banco usa o `.env` e compara a versão ativa às contagens calculadas localmente.
+O exportador prepara toda a carga localmente antes de abrir a conexão. Publica lotes de até 5.000 operações e só ativa a versão em `cargas` depois de conferir as quatro contagens. O mesmo conteúdo reutiliza a mesma versão; versões anteriores permanecem no banco. A estrutura das coleções e os pipelines da aplicação foram preservados. **Executar sem `--dry-run` grava no Atlas e atualiza a versão ativa.**
 
-## 4. Rodar o dashboard
+## Testes e manutenção
+
+A suíte padrão não acessa o Atlas. Ela verifica tratamento de dados, geração e leitura do grafo, contagens, conversão BSON, rotas HTTP/ASGI, arquivos da interface e filtros. Os testes da API utilizam dados simulados em memória; não comprovam a execução dos pipelines em um servidor MongoDB real.
+
+A consulta opcional ao banco é somente de leitura e exige uma carga já publicada:
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+$env:SANEAR_TEST_ATLAS = '1'
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_export.py -k test_contagens_da_carga_ativa_no_atlas -v
+Remove-Item Env:SANEAR_TEST_ATLAS
 ```
 
-Em macOS ou Linux, substitua `.\.venv\Scripts\python.exe` por `python` nos comandos, com o ambiente ativo. Mantenha o terminal aberto e acesse [o dashboard em localhost](http://127.0.0.1:8000/) ou [a documentação da API](http://127.0.0.1:8000/docs). O navegador recebe dados pelos endpoints FastAPI e carrega as bibliotecas de visualização de CDNs públicas.
+No Linux: `SANEAR_TEST_ATLAS=1 .venv/bin/python -m unittest discover -s tests -p test_export.py -k test_contagens_da_carga_ativa_no_atlas -v`.
 
-## Origem dos dados
+Opcionalmente, execute `node --check app/static/dashboard.js`. CSVs derivados, JSONs, HTMLs de protótipos, ambientes, caches, logs e credenciais não devem ser adicionados ao Git. O HTML, CSS e JavaScript em `app/static/` são fontes da interface e permanecem versionados.
 
-O exportador lê os CSVs já gerados pelo notebook e o recorte oficial do IBGE. Para o grafo, extrai as séries gravadas no HTML bipartido de 2022. A auditoria descreve as fontes e os problemas dos protótipos anteriores. A especificação registra os filtros, as agregações e as referências do IBGE. [Auditoria](docs/auditoria.md) · [Especificação](docs/graficos_spec.md)
+O [relatório de reorganização](docs/auditoria.md) registra o inventário, as dependências, as exclusões e a validação. A [especificação dos gráficos](docs/graficos_spec.md) descreve as agregações e as fontes populacionais.

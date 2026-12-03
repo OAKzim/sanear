@@ -1,8 +1,61 @@
-br_mdr_snis_municipio_agua_esgoto.csv
-
+# Credenciais locais.
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+.aws/
+
+# Dados derivados e exportações. Apenas as duas fontes são versionadas.
+*.csv
+*.CSV
+*.json
+*.jsonl
+*.bson
+*.xlsx
+*.xls
+*.parquet
+*.zip
+*.log
+*.tmp
+*.temp
+*.bak
+!/br_mdr_snis_municipio_agua_esgoto.csv
+!/data/populacao_ibge_rmc.csv
+/data/generated/
+/data/cache/
+/dados_rmc/
+/exports/
+/logs/
+/tmp/
+
+# Protótipos e visualizações geradas; o HTML da interface é código-fonte.
+/grafo/
+/claude/
+/grafoteste/
+/*grafo*.html
+/tratamento*.ipynb
+/Gráficos - SANEAR.pdf
+
+# Ambientes, dependências e caches.
 .venv/
+venv/
+env/
+node_modules/
 __pycache__/
+*.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*.egg-info/
+build/
+dist/
+.coverage
+htmlcov/
+
+# Preferências locais e metadados do sistema.
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

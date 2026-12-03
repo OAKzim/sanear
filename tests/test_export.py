@@ -2,6 +2,8 @@ import os
 import unittest
 from collections import Counter
 from datetime import date, datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import pandas as pd
@@ -15,7 +17,9 @@ from scripts.export_to_mongo import POPULACAO, SNIS, bson_value, preparar_carga
 class TestExport(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.conjuntos = preparar_carga()
+        pasta = TemporaryDirectory()
+        cls.addClassCleanup(pasta.cleanup)
+        cls.conjuntos = preparar_carga(grafo=Path(pasta.name) / "grafo.html")
 
     def test_contagens_locais(self):
         esperado = {
@@ -53,6 +57,8 @@ class TestExport(unittest.TestCase):
         self.assertIs(type(bson_value(date(2022, 1, 1))), datetime)
 
     def test_contagens_da_carga_ativa_no_atlas(self):
+        if os.getenv("SANEAR_TEST_ATLAS") != "1":
+            self.skipTest("Consulta ao Atlas opcional: defina SANEAR_TEST_ATLAS=1.")
         load_dotenv(ROOT / ".env")
         if not os.getenv("MONGODB_URI"):
             self.skipTest("MONGODB_URI ausente no ambiente local.")

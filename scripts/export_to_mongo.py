@@ -20,7 +20,9 @@ from pymongo.errors import PyMongoError
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.db import ROOT, BancoIndisponivel, abrir_mongo
+from app.db import BancoIndisponivel, abrir_mongo
+from scripts.config import ANO_GRAFO, GRAFO, POPULACAO, SNIS
+from scripts.gerar_grafo import gerar_grafo
 
 CHAVES = {
     "indicadores_rmc": ("ano", "id_municipio"),
@@ -28,10 +30,6 @@ CHAVES = {
     "grafo_nos": ("ano", "no_id"),
     "grafo_arestas": ("ano", "municipio", "criterio"),
 }
-ANO_GRAFO = 2022
-POPULACAO = ROOT / "data" / "populacao_ibge_rmc.csv"
-SNIS = ROOT / "dados_RMC_nomes.CSV"
-GRAFO = ROOT / "claude" / "grafo_bipartito.html"
 BATCH_SIZE = 5000
 
 
@@ -110,7 +108,7 @@ def ler_grafo(caminho, nomes):
         colors = plotly_array(s["marker"]["color"]) if municipal else [s["marker"]["color"]]
         for x, y, rotulo, hover, size, color in zip(
                 s["x"], s["y"], s["text"], s["hovertext"], sizes, colors, strict=True):
-            nome = rotulo if municipal else textos(hover)[0]
+            nome = unescape(rotulo) if municipal else textos(hover)[0]
             no = {
                 "ano": ANO_GRAFO, "tipo": "municipio" if municipal else "criterio",
                 "no_id": str(nomes[nome]) if municipal else indices[grupo],
@@ -152,6 +150,7 @@ def preparar_carga(snis=SNIS, populacao=POPULACAO, grafo=GRAFO):
     nomes = {r["nome_municipio"]: r["id_municipio"]
              for r in registros(indicadores.loc[indicadores.ano == ANO_GRAFO,
                                                   ["nome_municipio", "id_municipio"]])}
+    gerar_grafo(indicadores, grafo)
     nos, arestas = ler_grafo(grafo, nomes)
     return {"indicadores_rmc": registros(indicadores), "populacao_ibge": registros(serie_ibge),
             "grafo_nos": nos, "grafo_arestas": arestas}
@@ -191,12 +190,14 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="Prepara e conta os registros localmente.")
     parser.add_argument("--snis", type=Path, default=SNIS)
     parser.add_argument("--populacao", type=Path, default=POPULACAO)
-    parser.add_argument("--grafo", type=Path, default=GRAFO)
+    parser.add_argument("--grafo", type=Path, default=GRAFO,
+                        help="Destino do HTML gerado antes da leitura (sobrescreve se existir).")
     args = parser.parse_args()
     try:
         conjuntos = preparar_carga(args.snis, args.populacao, args.grafo)
     except (OSError, ValueError, KeyError, TypeError, StopIteration, struct.error):
-        print("Falha ao validar as fontes locais. Confira os CSVs e a estrutura do HTML.",
+        print("Falha ao preparar as fontes locais. Execute scripts/preparar_dados.py, "
+              "confira o CSV do IBGE e a permissão para gerar o HTML.",
               file=sys.stderr)
         return 1
 
