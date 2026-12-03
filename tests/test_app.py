@@ -6,7 +6,9 @@ from unittest.mock import MagicMock, patch
 from urllib.parse import urlsplit
 
 from app.db import BancoIndisponivel
+from app import graficos
 from app.main import app
+from scripts.config import CORRECAO_ENERGIA, ENERGIA_TRATAMENTO, INDICE_ENERGIA, POSSE
 
 
 async def requisitar(url):
@@ -33,6 +35,18 @@ async def requisitar(url):
 
 
 class TestAplicacao(unittest.IsolatedAsyncioTestCase):
+    def test_agregacao_de_energia_restringe_estimativa_ao_municipio_marcado(self):
+        pipeline = graficos.energia({"run_id": "teste"})
+        grupo = pipeline[1]["$group"]
+        condicao, estimativa, observado = grupo["consumo"]["$sum"]["$cond"]
+        self.assertIn({"$eq": ["$id_municipio", POSSE]}, condicao["$and"])
+        self.assertIn({"$eq": [f"${ENERGIA_TRATAMENTO}", CORRECAO_ENERGIA]}, condicao["$and"])
+        self.assertIn({"$isNumber": f"${INDICE_ENERGIA}"}, condicao["$and"])
+        self.assertEqual(estimativa, {"$multiply": [f"${INDICE_ENERGIA}", "$volume_agua_produzido"]})
+        self.assertEqual(observado, "$consumo_eletrico_sistemas_agua")
+        self.assertEqual(grupo["anos_corrigidos"], {"$sum": {"$cond": [condicao, 1, 0]}})
+        self.assertEqual(pipeline[2]["$project"]["intensidade"], {"$divide": ["$consumo", "$volume"]})
+
     async def test_interface_e_documentacao_sem_banco(self):
         with patch("app.main.abrir_mongo", side_effect=BancoIndisponivel("Sem configuração")):
             async with app.router.lifespan_context(app):

@@ -12,6 +12,7 @@ from pymongo.errors import PyMongoError
 
 from app.db import ROOT, BancoIndisponivel, abrir_mongo
 from scripts.export_to_mongo import POPULACAO, SNIS, bson_value, preparar_carga
+from scripts.config import CORRECAO_ENERGIA, ENERGIA_ORIGINAL, ENERGIA_TRATAMENTO, INDICE_ENERGIA, POSSE
 
 
 class TestExport(unittest.TestCase):
@@ -55,6 +56,25 @@ class TestExport(unittest.TestCase):
         self.assertIs(type(bson_value(pd.Timestamp("2022-01-01"))), datetime)
         self.assertIs(type(bson_value(np.datetime64("2022-01-01"))), datetime)
         self.assertIs(type(bson_value(date(2022, 1, 1))), datetime)
+
+    def test_exporta_indice_tratado_com_rastreabilidade(self):
+        rows = [r for r in self.conjuntos["indicadores_rmc"]
+                if r[ENERGIA_TRATAMENTO] == CORRECAO_ENERGIA]
+        self.assertEqual({(r["id_municipio"], r["ano"]) for r in rows}, {(POSSE, 2017), (POSSE, 2018)})
+        self.assertTrue(all(r[INDICE_ENERGIA] == .94 for r in rows))
+        self.assertEqual({r[ENERGIA_ORIGINAL] for r in rows}, {6.48, 7.0})
+
+    def test_csv_antigo_tambem_e_normalizado_antes_de_exportar(self):
+        frame = pd.read_csv(SNIS)
+        frame[INDICE_ENERGIA] = frame[ENERGIA_ORIGINAL]
+        frame = frame.drop(columns=[ENERGIA_ORIGINAL, ENERGIA_TRATAMENTO])
+        with TemporaryDirectory() as pasta:
+            csv = Path(pasta) / "antigo.csv"
+            frame.to_csv(csv, index=False)
+            conjuntos = preparar_carga(snis=csv, grafo=Path(pasta) / "grafo.html")
+        corrigidos = [r for r in conjuntos["indicadores_rmc"] if r[ENERGIA_TRATAMENTO] == CORRECAO_ENERGIA]
+        self.assertEqual({r["ano"] for r in corrigidos}, {2017, 2018})
+        self.assertTrue(all(r[INDICE_ENERGIA] == .94 for r in corrigidos))
 
     def test_contagens_da_carga_ativa_no_atlas(self):
         if os.getenv("SANEAR_TEST_ATLAS") != "1":

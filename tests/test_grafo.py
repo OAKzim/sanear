@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import pandas as pd
 
@@ -55,3 +56,10 @@ class TestGeracaoGrafo(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "2022"):
                 gerar_grafo(frame, caminho)
             self.assertFalse(caminho.exists())
+
+    def test_falha_na_geracao_interrompe_a_leitura_do_grafo(self):
+        with patch("scripts.export_to_mongo.gerar_grafo", side_effect=OSError("Sem permissão")), \
+                patch("scripts.export_to_mongo.ler_grafo") as ler:
+            with self.assertRaises(OSError):
+                preparar_carga()
+            ler.assert_not_called()

@@ -1,5 +1,7 @@
 """Pipelines de agregação dos gráficos anuais."""
 
+from scripts.config import CORRECAO_ENERGIA, ENERGIA_TRATAMENTO, INDICE_ENERGIA, POSSE
+
 INDICADORES = "indicadores_rmc"
 AGUA = "populacao_atendida_agua"
 ESGOTO = "populacao_atentida_esgoto"
@@ -101,13 +103,23 @@ def redes(filtro, inicio, fim):
 
 
 def energia(filtro):
+    corrigido = {"$and": [
+        {"$eq": ["$id_municipio", POSSE]},
+        {"$eq": [f"${ENERGIA_TRATAMENTO}", CORRECAO_ENERGIA]},
+        numero(INDICE_ENERGIA),
+        {"$gte": [f"${INDICE_ENERGIA}", 0]},
+    ]}
+    # A estimativa afeta apenas registros corrigidos de Posse, sem mudar o consumo armazenado.
+    consumo = {"$cond": [corrigido, {"$multiply": [f"${INDICE_ENERGIA}", f"${VOLUME}"]},
+                         f"${ENERGIA}"]}
     return [
         {"$match": {**filtro, ENERGIA: {"$gte": 0}, VOLUME: {"$gt": 0}}},
         {"$group": {"_id": "$id_municipio", "municipio": {"$first": "$nome_municipio"},
-                    "consumo": {"$sum": f"${ENERGIA}"}, "volume": {"$sum": f"${VOLUME}"},
+                    "consumo": {"$sum": consumo}, "volume": {"$sum": f"${VOLUME}"},
+                    "anos_corrigidos": {"$sum": {"$cond": [corrigido, 1, 0]}},
                     "anos_validos": {"$sum": 1}}},
         {"$project": {"_id": 0, "id_municipio": "$_id", "municipio": 1, "anos_validos": 1,
-                      "intensidade": {"$divide": ["$consumo", "$volume"]}}},
+                      "intensidade": {"$divide": ["$consumo", "$volume"]}, "anos_corrigidos": 1}},
         {"$sort": {"intensidade": 1, "municipio": 1}},
     ]
 

@@ -23,6 +23,7 @@ if __package__ in (None, ""):
 from app.db import BancoIndisponivel, abrir_mongo
 from scripts.config import ANO_GRAFO, GRAFO, POPULACAO, SNIS
 from scripts.gerar_grafo import gerar_grafo
+from scripts.preparar_dados import normalizar_energia_posse
 
 CHAVES = {
     "indicadores_rmc": ("ano", "id_municipio"),
@@ -61,7 +62,7 @@ def ler_indicadores(caminho):
         raise ValueError("Indicadores sem dados, chaves ou nomes.")
     if frame.duplicated(chaves).any() or not frame["id_municipio"].astype(str).str.fullmatch(r"35\d{5}").all():
         raise ValueError("Chaves repetidas ou geocódigos inválidos nos indicadores.")
-    return frame
+    return normalizar_energia_posse(frame)
 
 
 def ler_populacao(caminho, indicadores):

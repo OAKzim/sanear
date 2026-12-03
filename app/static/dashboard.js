@@ -194,9 +194,9 @@ function energia(rows) {
   return [[{
     type: "bar", orientation: "h",
     x: rows.map((r) => r.intensidade), y: rows.map((r) => r.municipio),
-    customdata: rows.map((r) => r.anos_validos),
+    customdata: rows.map((r) => [r.anos_validos, r.anos_corrigidos ?? 0]),
     marker: { color: palette.water },
-    hovertemplate: "<b>%{y}</b><br>%{x:.3f} kWh/m³<br>%{customdata} anos com dados" + hoverEnd,
+    hovertemplate: "<b>%{y}</b><br>%{x:.3f} kWh/m³<br>%{customdata[0]} anos com dados<br>%{customdata[1]} anos com estimativa por mediana" + hoverEnd,
   }], {
     height: Math.max(330, 23 * rows.length + 86),
     xaxis: { ...axis, title: { text: "kWh/m³" }, rangemode: "tozero" },

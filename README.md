@@ -89,11 +89,13 @@ MONGODB_DATABASE=sanear
 
 ## Ordem de execução
 
-1. Preparar `data/generated/indicadores_rmc.csv` a partir do SNIS nacional.
-2. Validar a carga com `--dry-run`; o exportador gera o HTML do grafo antes de lê-lo.
+1. Preparar `data/generated/indicadores_rmc.csv` a partir do SNIS nacional, incluindo a normalização do índice de energia de Santo Antônio de Posse.
+2. Validar a carga com `--dry-run`: o exportador reaplica a normalização de forma idempotente, gera o HTML do grafo, lê esse HTML e monta as coleções, nessa ordem, sem conectar ao Atlas.
 3. Executar os testes locais.
 4. Publicar os dados no Atlas quando desejar atualizar a carga ativa.
 5. Iniciar o servidor web.
+
+Existe uma dependência real do exportador em relação ao HTML do grafo: dele saem os documentos de `grafo_nos` e `grafo_arestas`. A construção ocorre obrigatoriamente dentro de `preparar_carga()`, antes da leitura do HTML e antes de qualquer publicação. Portanto, não é necessário executar `gerar_grafo.py` separadamente; esse comando serve para inspecionar o HTML. Se a geração falhar, o exportador interrompe a operação. O fluxo completo é **SNIS → recorte e normalização → CSV derivado → geração do grafo → leitura do HTML → carga local → publicação no Atlas**. A população do IBGE entra na validação da carga como fonte complementar.
 
 ### Windows (PowerShell)
 
@@ -127,9 +129,24 @@ Acesse [o dashboard](http://127.0.0.1:8000/) e [a documentação da API](http://
 
 ## Preparação dos dados e geração do grafo
 
-[`preparar_dados.py`](scripts/preparar_dados.py) concentra o tratamento necessário à aplicação, antes disperso no notebook: normaliza o identificador municipal, filtra os 20 geocódigos, acrescenta `nome_municipio` e valida anos e chaves. Todas as colunas originais são preservadas. Não imputa valores, não corta índices em 0–100, não remove outliers e não recalcula os indicadores.
+[`preparar_dados.py`](scripts/preparar_dados.py) concentra o tratamento necessário à aplicação: normaliza o identificador municipal, filtra os 20 geocódigos, acrescenta `nome_municipio`, valida anos e chaves e aplica a correção de energia descrita abaixo antes de gravar o CSV. Os demais indicadores permanecem como observados; não há corte de índices em 0–100, remoção de linhas ou preenchimento das lacunas.
 
-A saída padrão contém 470 registros de 1995 a 2022 e 134 colunas, sem índice serializado. Há um registro por chave `(id_municipio, ano)`, e a disponibilidade varia ao longo do período. Para personalizar o preparo, utilize `--entrada base.csv --saida recorte.csv`.
+A saída padrão contém 470 registros de 1995 a 2022 e 136 colunas: as 134 anteriores e duas colunas de rastreabilidade, sem índice serializado. Há um registro por chave `(id_municipio, ano)`, e a disponibilidade varia ao longo do período. Para personalizar o preparo, utilize `--entrada base.csv --saida recorte.csv`.
+
+### Correção localizada do índice de energia
+
+A função `normalizar_energia_posse()` trata somente `indice_consumo_energia_agua` de Santo Antônio de Posse (`3548005`). Um pico precisa ser **estritamente maior que três vezes a mediana histórica do município e, ao mesmo tempo, três vezes a mediana dos outros municípios da RMC no mesmo ano**. As referências usam observações positivas e finitas, com pelo menos três observações em cada referência; na falta delas, nenhum valor é estimado. O fator três é uma regra conservadora deste projeto, não um teste que comprove erro de medição.
+
+Os picos são substituídos pela mediana histórica do próprio município, excluindo os picos identificados. A mediana reduz a influência dos extremos e preserva o patamar local. Nos dados versionados, a mediana inicial é 0,97; a mediana de reposição é 0,94. Os valores de 2016 (2,42), 2019 e 2020 (1,78) continuam observados. As lacunas de 2012–2015 continuam ausentes; não são criadas linhas para anos sem registro. Paulínia e todos os outros municípios permanecem inalterados.
+
+| Ano | Índice observado | Índice corrigido | Mediana dos demais municípios no ano |
+| --- | ---: | ---: | ---: |
+| 2017 | 6,48 | 0,94 | 0,77 |
+| 2018 | 7,00 | 0,94 | 0,80 |
+
+O CSV e os documentos em `indicadores_rmc` carregam `indice_consumo_energia_agua_original` e `indice_consumo_energia_agua_tratamento`. O tratamento informa `observado`, `ausente` ou `corrigido_mediana_historica`. O índice corrigido é uma **estimativa estatística**, sem substituir o valor na base nacional. Repetir o tratamento utiliza a coluna original e produz o mesmo resultado; o exportador também o aplica para impedir que um CSV antigo ou informado por `--snis` contorne a correção. O preparo imprime os registros corrigidos no terminal, sem criar outro arquivo de auditoria.
+
+O gráfico de energia originalmente usa consumo elétrico dividido pelo volume produzido. Para refletir a correção autorizada, somente nos registros corrigidos de Posse a agregação usa `índice corrigido × volume` como consumo estimado. Mantém a soma dos consumos dividida pela soma dos volumes no período e o cálculo original nos demais registros; as colunas de consumo e volume permanecem intactas. O hover informa quantos anos usam estimativa por mediana. Cargas antigas sem a marcação continuam com o cálculo original. O grafo bipartido não utiliza esse índice e mantém os seus critérios.
 
 O grafo bipartido usa os municípios de **2022** e quatro critérios:
 
@@ -159,7 +176,7 @@ No Linux, use `.venv/bin/python scripts/gerar_grafo.py`. Abra o HTML no navegado
 | `grafo_nos` | 24 |
 | `grafo_arestas` | 50 |
 
-O exportador prepara toda a carga localmente antes de abrir a conexão. Publica lotes de até 5.000 operações e só ativa a versão em `cargas` depois de conferir as quatro contagens. O mesmo conteúdo reutiliza a mesma versão; versões anteriores permanecem no banco. A estrutura das coleções e os pipelines da aplicação foram preservados. **Executar sem `--dry-run` grava no Atlas e atualiza a versão ativa.**
+O exportador prepara toda a carga localmente antes de abrir a conexão. Publica lotes de até 5.000 operações e só ativa a versão em `cargas` depois de conferir as quatro contagens. O mesmo conteúdo reutiliza a mesma versão; versões anteriores permanecem no banco. As coleções e suas chaves são mantidas, com as duas colunas de rastreabilidade nos indicadores. Após publicar a nova carga, o gráfico aplica o tratamento descrito acima; os demais pipelines permanecem iguais. **Executar sem `--dry-run` grava no Atlas e atualiza a versão ativa.**
 
 ## Testes e manutenção
 

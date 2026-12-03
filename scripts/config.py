@@ -9,6 +9,11 @@ SNIS = GERADOS / "indicadores_rmc.csv"
 POPULACAO = ROOT / "data" / "populacao_ibge_rmc.csv"
 GRAFO = GERADOS / "grafo_bipartito.html"
 ANO_GRAFO = 2022
+POSSE = 3548005
+INDICE_ENERGIA = "indice_consumo_energia_agua"
+ENERGIA_ORIGINAL = f"{INDICE_ENERGIA}_original"
+ENERGIA_TRATAMENTO = f"{INDICE_ENERGIA}_tratamento"
+CORRECAO_ENERGIA = "corrigido_mediana_historica"
 
 RMC = {
     "Americana": 3501608, "Artur Nogueira": 3503802,
